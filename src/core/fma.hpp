@@ -13,220 +13,216 @@ namespace ddavx_core{
 			registers& c
 			)
 	{
-		c.bh = b_hi;
-		c.ch = c_hi;
-		c.bl = b_lo;
-		c.cl = c_lo;
+		reg bh = b_hi;
+		reg ch = c_hi;
+		reg bl = b_lo;
+		reg cl = c_lo;
+		reg p1, p2;
 
 #if defined USE_FMA
-		c.p1 = mul(c.minus, c.bh); 
-		c.p1 = mul(c.p1, c.ch); 
-		c.p2 = fmadd(c.bh, c.ch, c.p1); 
-		c.p1 = mul(c.minus, c.p1); 
-		c.p2 = fmadd(c.bh, c.cl, c.p2); 
-		c.p2 = fmadd(c.bl, c.ch, c.p2);
-		c.ch = add(c.p1, c.p2);
+		(void)c;
+		p1 = mul(bh, ch);
+		p2 = fmsub(bh, ch, p1);
+		p2 = fmadd(bh, cl, p2);
+		p2 = fmadd(bl, ch, p2);
+		ch = add(p1, p2);
 #else
-		c.p1  = mul(c.bh, c.ch);
-		c.sh  = mul(c.sp, c.bh);
-		c.sl  = mul(c.sp, c.ch);
-		c.th  = sub(c.sh, c.bh);
-		c.tl  = sub(c.sl, c.ch);
-		c.sh  = sub(c.sh, c.th);
-		c.sl  = sub(c.sl, c.tl);
-		c.t1  = mul(c.bh, c.cl);
-		c.wh  = sub(c.bh, c.sh);
-		c.t2  = mul(c.ch, c.bl);
-		c.wl  = sub(c.ch, c.sl);
-		c.t0  = mul(c.wh, c.wl);
-		c.p2  = mul(c.sh, c.sl);
-		c.sh  = mul(c.sh, c.wl);
-		c.sl  = mul(c.sl, c.wh);
-		c.p2  = sub(c.p2, c.p1);
-		c.p2  = add(c.p2, c.sh);
-		c.p2  = add(c.p2, c.sl);
-		c.p2  = add(c.p2, c.t0);
-		c.p2  = add(c.p2, c.t1);
-		c.p2  = add(c.p2, c.t2);
-		c.ch  = add(c.p1, c.p2);
+		p1 = mul(bh, ch);
+		reg sh0 = mul(c.sp, bh);
+		reg sl0 = mul(c.sp, ch);
+		reg th0 = sub(sh0, bh);
+		reg tl0 = sub(sl0, ch);
+		sh0 = sub(sh0, th0);
+		sl0 = sub(sl0, tl0);
+		reg t10 = mul(bh, cl);
+		reg wh0 = sub(bh, sh0);
+		reg t20 = mul(ch, bl);
+		reg wl0 = sub(ch, sl0);
+		reg t00 = mul(wh0, wl0);
+		p2 = mul(sh0, sl0);
+		sh0 = mul(sh0, wl0);
+		sl0 = mul(sl0, wh0);
+		p2 = sub(p2, p1);
+		p2 = add(p2, sh0);
+		p2 = add(p2, sl0);
+		p2 = add(p2, t00);
+		p2 = add(p2, t10);
+		p2 = add(p2, t20);
+		ch = add(p1, p2);
 #endif
 
-		c.t1  = sub(c.ch, c.p1); 
-		c.p2  = sub(c.p2, c.t1); 
-		c.bh  = a_hi; 
-		c.bl  = a_lo;
+		reg t1 = sub(ch, p1);
+		p2 = sub(p2, t1);
+		bh = a_hi;
+		bl = a_lo;
 
-		c.sh = add(c.bh, c.ch); 
-		c.th = sub(c.sh, c.bh); 
-		c.t0 = sub(c.sh, c.th); 
-		c.ch = sub(c.ch, c.th); 
-		c.bh = sub(c.bh, c.t0); 
-		c.bh = add(c.bh, c.ch); 
-		c.sl = add(c.bl, c.p2); 
-		c.th = sub(c.sl, c.bl); 
-		c.t0 = sub(c.sl, c.th); 
-		c.p2 = sub(c.p2, c.th); 
-		c.bl = sub(c.bl, c.t0); 
-		c.bl = add(c.bl, c.p2); 
-		c.bh = add(c.bh, c.sl); 
-		c.th = c.sh; 
-		c.th = add(c.th, c.bh); 
-		c.sh = sub(c.th, c.sh); 
-		c.bh = sub(c.bh, c.sh); 
-		c.bh = add(c.bh, c.bl); 
-		c.sh = add(c.th, c.bh); 
+		reg sh = add(bh, ch);
+		reg th = sub(sh, bh);
+		reg t0 = sub(sh, th);
+		ch = sub(ch, th);
+		bh = sub(bh, t0);
+		bh = add(bh, ch);
+		reg sl = add(bl, p2);
+		th = sub(sl, bl);
+		t0 = sub(sl, th);
+		p2 = sub(p2, th);
+		bl = sub(bl, t0);
+		bl = add(bl, p2);
+		bh = add(bh, sl);
+		th = add(sh, bh);
+		sh = sub(th, sh);
+		bh = sub(bh, sh);
+		bh = add(bh, bl);
+		sh = add(th, bh);
 
-		d_hi = c.sh;
-		c.sh = sub(c.sh, c.th); 
-		c.bh = sub(c.bh, c.sh);
-		d_lo = c.bh;
+		d_hi = sh;
+		sh = sub(sh, th);
+		bh = sub(bh, sh);
+		d_lo = bh;
 	}
 
 	inline void Fma(
-			reg& d_hi, 
+			reg& d_hi,
 			const reg& a_hi, const reg& a_lo,
 			const reg& b_hi, const reg& b_lo,
 			const reg& c_hi, const reg& c_lo,
 			registers& c
 			)
 	{
-		c.bh = b_hi;
-		c.ch = c_hi;
-		c.bl = b_lo;
-		c.cl = c_lo;
+		reg bh = b_hi;
+		reg ch = c_hi;
+		reg bl = b_lo;
+		reg cl = c_lo;
+		reg p1, p2;
 
 #if defined USE_FMA
-		c.p1 = mul(c.minus, c.bh); 
-		c.p1 = mul(c.p1, c.ch); 
-		c.p2 = fmadd(c.bh, c.ch, c.p1); 
-		c.p1 = mul(c.minus, c.p1); 
-		c.p2 = fmadd(c.bh, c.cl, c.p2); 
-		c.p2 = fmadd(c.bl, c.ch, c.p2);
-		c.ch = add(c.p1, c.p2);
+		(void)c;
+		p1 = mul(bh, ch);
+		p2 = fmsub(bh, ch, p1);
+		p2 = fmadd(bh, cl, p2);
+		p2 = fmadd(bl, ch, p2);
+		ch = add(p1, p2);
 #else
-		c.p1  = mul(c.bh, c.ch);
-		c.sh  = mul(c.sp, c.bh);
-		c.sl  = mul(c.sp, c.ch);
-		c.th  = sub(c.sh, c.bh);
-		c.tl  = sub(c.sl, c.ch);
-		c.sh  = sub(c.sh, c.th);
-		c.sl  = sub(c.sl, c.tl);
-		c.t1  = mul(c.bh, c.cl);
-		c.wh  = sub(c.bh, c.sh);
-		c.t2  = mul(c.ch, c.bl);
-		c.wl  = sub(c.ch, c.sl);
-		c.t0  = mul(c.wh, c.wl);
-		c.p2  = mul(c.sh, c.sl);
-		c.sh  = mul(c.sh, c.wl);
-		c.sl  = mul(c.sl, c.wh);
-		c.p2  = sub(c.p2, c.p1);
-		c.p2  = add(c.p2, c.sh);
-		c.p2  = add(c.p2, c.sl);
-		c.p2  = add(c.p2, c.t0);
-		c.p2  = add(c.p2, c.t1);
-		c.p2  = add(c.p2, c.t2);
-		c.ch  = add(c.p1, c.p2);
+		p1 = mul(bh, ch);
+		reg sh0 = mul(c.sp, bh);
+		reg sl0 = mul(c.sp, ch);
+		reg th0 = sub(sh0, bh);
+		reg tl0 = sub(sl0, ch);
+		sh0 = sub(sh0, th0);
+		sl0 = sub(sl0, tl0);
+		reg t10 = mul(bh, cl);
+		reg wh0 = sub(bh, sh0);
+		reg t20 = mul(ch, bl);
+		reg wl0 = sub(ch, sl0);
+		reg t00 = mul(wh0, wl0);
+		p2 = mul(sh0, sl0);
+		sh0 = mul(sh0, wl0);
+		sl0 = mul(sl0, wh0);
+		p2 = sub(p2, p1);
+		p2 = add(p2, sh0);
+		p2 = add(p2, sl0);
+		p2 = add(p2, t00);
+		p2 = add(p2, t10);
+		p2 = add(p2, t20);
+		ch = add(p1, p2);
 #endif
 
-		c.t1  = sub(c.ch, c.p1); 
-		c.p2  = sub(c.p2, c.t1); 
-		c.bh  = a_hi; 
-		c.bl  = a_lo;
+		reg t1 = sub(ch, p1);
+		p2 = sub(p2, t1);
+		bh = a_hi;
+		bl = a_lo;
 
-		c.sh = add(c.bh, c.ch); 
-		c.th = sub(c.sh, c.bh); 
-		c.t0 = sub(c.sh, c.th); 
-		c.ch = sub(c.ch, c.th); 
-		c.bh = sub(c.bh, c.t0); 
-		c.bh = add(c.bh, c.ch); 
-		c.sl = add(c.bl, c.p2); 
-		c.th = sub(c.sl, c.bl); 
-		c.t0 = sub(c.sl, c.th); 
-		c.p2 = sub(c.p2, c.th); 
-		c.bl = sub(c.bl, c.t0); 
-		c.bl = add(c.bl, c.p2); 
-		c.bh = add(c.bh, c.sl); 
-		c.th = c.sh; 
-		c.th = add(c.th, c.bh); 
-		c.sh = sub(c.th, c.sh); 
-		c.bh = sub(c.bh, c.sh); 
-		c.bh = add(c.bh, c.bl); 
-		c.sh = add(c.th, c.bh); 
+		reg sh = add(bh, ch);
+		reg th = sub(sh, bh);
+		reg t0 = sub(sh, th);
+		ch = sub(ch, th);
+		bh = sub(bh, t0);
+		bh = add(bh, ch);
+		reg sl = add(bl, p2);
+		th = sub(sl, bl);
+		t0 = sub(sl, th);
+		p2 = sub(p2, th);
+		bl = sub(bl, t0);
+		bl = add(bl, p2);
+		bh = add(bh, sl);
+		th = add(sh, bh);
+		sh = sub(th, sh);
+		bh = sub(bh, sh);
+		bh = add(bh, bl);
+		sh = add(th, bh);
 
-		d_hi = c.sh;
+		d_hi = sh;
 	}
 
 	inline void Fmad(
 			reg& d_hi, reg& d_lo,
 			const reg& a_hi, const reg& a_lo,
 			const reg& b_hi, const reg& b_lo,
-			const reg& c_hi, 
+			const reg& c_hi,
 			registers& c
 			)
 	{
-		c.bh  = b_hi;
-		c.bl  = b_lo;
-		c.ch  = c_hi;
+		reg bh = b_hi;
+		reg bl = b_lo;
+		reg ch = c_hi;
+		reg p1, p2;
 
 #if defined USE_FMA
-		c.p1 = mul(c.minus, c.bh); 
-		c.p1 = mul(c.p1, c.ch); 
-		c.p2 = fmadd(c.bh, c.ch, c.p1); 
-		c.p1 = mul(c.minus, c.p1); 
-		c.p2 = fmadd(c.bl, c.ch, c.p2); 
-		c.ch = add(c.p1, c.p2);
+		(void)c;
+		p1 = mul(bh, ch);
+		p2 = fmsub(bh, ch, p1);
+		p2 = fmadd(bl, ch, p2);
+		ch = add(p1, p2);
 #else
-		c.p1  = mul(c.bh, c.ch);
-		c.bl  = mul(c.bl, c.ch);
-		c.sh  = mul(c.sp, c.bh);
-		c.th  = sub(c.sh, c.bh);
-		c.sh  = sub(c.sh, c.th);
-		c.bh  = sub(c.bh, c.sh);
-		c.sl  = mul(c.sp, c.ch);
-		c.tl  = sub(c.sl, c.ch);
-		c.sl  = sub(c.sl, c.tl);
-		c.ch  = sub(c.ch, c.sl);
-		c.t2  = mul(c.bh, c.ch);
-		c.p2  = mul(c.sh, c.sl);
-		c.t0  = mul(c.sh, c.ch);
-		c.t1  = mul(c.sl, c.bh);
-		c.p2  = sub(c.p2, c.p1);
-		c.p2  = add(c.p2, c.t0);
-		c.p2  = add(c.p2, c.t1);
-		c.p2  = add(c.p2, c.t2);
-		c.p2  = add(c.p2, c.bl);
-		c.ch  = add(c.p1, c.p2);
-
+		p1 = mul(bh, ch);
+		bl = mul(bl, ch);
+		reg sh0 = mul(c.sp, bh);
+		reg th0 = sub(sh0, bh);
+		sh0 = sub(sh0, th0);
+		bh = sub(bh, sh0);
+		reg sl0 = mul(c.sp, ch);
+		reg tl0 = sub(sl0, ch);
+		sl0 = sub(sl0, tl0);
+		ch = sub(ch, sl0);
+		reg t20 = mul(bh, ch);
+		p2 = mul(sh0, sl0);
+		reg t00 = mul(sh0, ch);
+		reg t10 = mul(sl0, bh);
+		p2 = sub(p2, p1);
+		p2 = add(p2, t00);
+		p2 = add(p2, t10);
+		p2 = add(p2, t20);
+		p2 = add(p2, bl);
+		ch = add(p1, p2);
 #endif
-		c.t1  = sub(c.ch, c.p1); 
-		c.p2  = sub(c.p2, c.t1); 
-		c.bh  = a_hi; 
-		c.bl  = a_lo;
+		reg t1 = sub(ch, p1);
+		p2 = sub(p2, t1);
+		bh = a_hi;
+		bl = a_lo;
 
-		c.sh = add(c.bh,c.ch); 
-		c.th = sub(c.sh,c.bh); 
-		c.t0 = sub(c.sh,c.th); 
-		c.ch = sub(c.ch,c.th); 
-		c.bh = sub(c.bh,c.t0); 
-		c.bh = add(c.bh,c.ch); 
-		c.sl = add(c.bl,c.p2); 
-		c.th = sub(c.sl,c.bl); 
-		c.t0 = sub(c.sl,c.th); 
-		c.p2 = sub(c.p2,c.th); 
-		c.bl = sub(c.bl,c.t0); 
-		c.bl = add(c.bl,c.p2); 
-		c.bh = add(c.bh,c.sl); 
-		c.th = c.sh; 
-		c.th = add(c.th,c.bh); 
-		c.sh = sub(c.th,c.sh); 
-		c.bh = sub(c.bh,c.sh); 
-		c.bh = add(c.bh,c.bl); 
-		c.sh = add(c.th,c.bh); 
+		reg sh = add(bh, ch);
+		reg th = sub(sh, bh);
+		reg t0 = sub(sh, th);
+		ch = sub(ch, th);
+		bh = sub(bh, t0);
+		bh = add(bh, ch);
+		reg sl = add(bl, p2);
+		th = sub(sl, bl);
+		t0 = sub(sl, th);
+		p2 = sub(p2, th);
+		bl = sub(bl, t0);
+		bl = add(bl, p2);
+		bh = add(bh, sl);
+		th = add(sh, bh);
+		sh = sub(th, sh);
+		bh = sub(bh, sh);
+		bh = add(bh, bl);
+		sh = add(th, bh);
 
-		d_hi = c.sh;
-		c.sh = sub(c.sh,c.th); 
-		c.bh = sub(c.bh,c.sh);
-		d_lo = c.bh;
+		d_hi = sh;
+		sh = sub(sh, th);
+		bh = sub(bh, sh);
+		d_lo = bh;
 	}
 
 	inline void Fmad(
