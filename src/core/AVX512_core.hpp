@@ -70,6 +70,13 @@ namespace ddavx_core{
 		return SIMD_FUNC(fmadd_pd)(a, b, c);
 	}
 
+#if defined USE_FMA
+	// fmsub
+	inline reg fmsub(const reg a, const reg b, const reg c){
+		return SIMD_FUNC(fmsub_pd)(a, b, c);
+	}
+#endif
+
 
 	/////////////////////////////////////////////
 	// special functions

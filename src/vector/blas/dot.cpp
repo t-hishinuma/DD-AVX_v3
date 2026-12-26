@@ -9,6 +9,11 @@ namespace dd_avx{
 			assert(1);
 		}
 		registers regs;
+		const double* xh = x.hi.data();
+		const double* xl = x.lo.data();
+		const double* yh = y.hi.data();
+		const double* yl = y.lo.data();
+		const int step4 = 4 * SIMD_Length;
 
 		dd_real dot[omp_get_max_threads()];
 
@@ -18,24 +23,33 @@ namespace dd_avx{
 			int i=0, is=0, ie=0;
 			get_isie(y.size(), is, ie);
 
-			reg r_hi = regs.zeros;
-			reg r_lo = regs.zeros;
+			reg r0_hi = regs.zeros, r0_lo = regs.zeros;
+			reg r1_hi = regs.zeros, r1_lo = regs.zeros;
+			reg r2_hi = regs.zeros, r2_lo = regs.zeros;
+			reg r3_hi = regs.zeros, r3_lo = regs.zeros;
 
-			for(i = is; i < (ie-SIMD_Length+1); i += SIMD_Length){
-
-				reg x_hi = load(x.hi[i]);
-				reg x_lo = load(x.lo[i]);
-
-				reg y_hi = load(y.hi[i]);
-				reg y_lo = load(y.lo[i]);
-
-				Fma(r_hi, r_lo, r_hi, r_lo, x_hi, x_lo, y_hi, y_lo, regs);
+			int ie4 = ie - step4 + 1;
+			for(i = is; i < ie4; i += step4){
+				Fma(r0_hi, r0_lo, r0_hi, r0_lo, load(xh[i]), load(xl[i]), load(yh[i]), load(yl[i]), regs);
+				Fma(r1_hi, r1_lo, r1_hi, r1_lo, load(xh[i + SIMD_Length]), load(xl[i + SIMD_Length]),
+				    load(yh[i + SIMD_Length]), load(yl[i + SIMD_Length]), regs);
+				Fma(r2_hi, r2_lo, r2_hi, r2_lo, load(xh[i + 2 * SIMD_Length]), load(xl[i + 2 * SIMD_Length]),
+				    load(yh[i + 2 * SIMD_Length]), load(yl[i + 2 * SIMD_Length]), regs);
+				Fma(r3_hi, r3_lo, r3_hi, r3_lo, load(xh[i + 3 * SIMD_Length]), load(xl[i + 3 * SIMD_Length]),
+				    load(yh[i + 3 * SIMD_Length]), load(yl[i + 3 * SIMD_Length]), regs);
 			}
 
-			dot[thN] = reduction(r_hi, r_lo);
+			for(; i < (ie - SIMD_Length + 1); i += SIMD_Length){
+				Fma(r0_hi, r0_lo, r0_hi, r0_lo, load(xh[i]), load(xl[i]), load(yh[i]), load(yl[i]), regs);
+			}
 
-			for(;i<ie;i++){
-				Fma(dot[thN].x[0], dot[thN].x[1], dot[thN].x[0], dot[thN].x[1], x.hi[i], x.lo[i], y.hi[i], y.lo[i]);
+			Add(r0_hi, r0_lo, r0_hi, r0_lo, r1_hi, r1_lo, regs);
+			Add(r2_hi, r2_lo, r2_hi, r2_lo, r3_hi, r3_lo, regs);
+			Add(r0_hi, r0_lo, r0_hi, r0_lo, r2_hi, r2_lo, regs);
+			dot[thN] = reduction(r0_hi, r0_lo);
+
+			for(; i < ie; i++){
+				Fma(dot[thN].x[0], dot[thN].x[1], dot[thN].x[0], dot[thN].x[1], xh[i], xl[i], yh[i], yl[i]);
 			}
 		}
 
@@ -54,6 +68,10 @@ namespace dd_avx{
 			assert(1);
 		}
 		registers regs;
+		const double* xp = x.data();
+		const double* yh = y.hi.data();
+		const double* yl = y.lo.data();
+		const int step4 = 4 * SIMD_Length;
 
 		dd_real dot[omp_get_max_threads()];
 
@@ -63,23 +81,33 @@ namespace dd_avx{
 			int i=0, is=0, ie=0;
 			get_isie(y.size(), is, ie);
 
-			reg r_hi = regs.zeros;
-			reg r_lo = regs.zeros;
+			reg r0_hi = regs.zeros, r0_lo = regs.zeros;
+			reg r1_hi = regs.zeros, r1_lo = regs.zeros;
+			reg r2_hi = regs.zeros, r2_lo = regs.zeros;
+			reg r3_hi = regs.zeros, r3_lo = regs.zeros;
 
-			for(i = is; i < (ie-SIMD_Length+1); i += SIMD_Length){
-
-				reg x_hi = load(x.data()[i]);
-
-				reg y_hi = load(y.hi[i]);
-				reg y_lo = load(y.lo[i]);
-
-				Fmad(r_hi, r_lo, r_hi, r_lo, y_hi, y_lo, x_hi, regs);
+			int ie4 = ie - step4 + 1;
+			for(i = is; i < ie4; i += step4){
+				Fmad(r0_hi, r0_lo, r0_hi, r0_lo, load(yh[i]), load(yl[i]), load(xp[i]), regs);
+				Fmad(r1_hi, r1_lo, r1_hi, r1_lo, load(yh[i + SIMD_Length]), load(yl[i + SIMD_Length]),
+				     load(xp[i + SIMD_Length]), regs);
+				Fmad(r2_hi, r2_lo, r2_hi, r2_lo, load(yh[i + 2 * SIMD_Length]), load(yl[i + 2 * SIMD_Length]),
+				     load(xp[i + 2 * SIMD_Length]), regs);
+				Fmad(r3_hi, r3_lo, r3_hi, r3_lo, load(yh[i + 3 * SIMD_Length]), load(yl[i + 3 * SIMD_Length]),
+				     load(xp[i + 3 * SIMD_Length]), regs);
 			}
 
-			dot[thN] = reduction(r_hi, r_lo);
+			for(; i < (ie - SIMD_Length + 1); i += SIMD_Length){
+				Fmad(r0_hi, r0_lo, r0_hi, r0_lo, load(yh[i]), load(yl[i]), load(xp[i]), regs);
+			}
 
-			for(;i<ie;i++){
-				Fmad(dot[thN].x[0], dot[thN].x[1], dot[thN].x[0], dot[thN].x[1], y.hi[i], y.lo[i], x.data()[i]);
+			Add(r0_hi, r0_lo, r0_hi, r0_lo, r1_hi, r1_lo, regs);
+			Add(r2_hi, r2_lo, r2_hi, r2_lo, r3_hi, r3_lo, regs);
+			Add(r0_hi, r0_lo, r0_hi, r0_lo, r2_hi, r2_lo, regs);
+			dot[thN] = reduction(r0_hi, r0_lo);
+
+			for(; i < ie; i++){
+				Fmad(dot[thN].x[0], dot[thN].x[1], dot[thN].x[0], dot[thN].x[1], yh[i], yl[i], xp[i]);
 			}
 		}
 
@@ -97,6 +125,10 @@ namespace dd_avx{
 			assert(1);
 		}
 		registers regs;
+		const double* xh = x.hi.data();
+		const double* xl = x.lo.data();
+		const double* yp = y.data();
+		const int step4 = 4 * SIMD_Length;
 
 		dd_real dot[omp_get_max_threads()];
 
@@ -106,24 +138,33 @@ namespace dd_avx{
 			int i=0, is=0, ie=0;
 			get_isie(y.size(), is, ie);
 
-			reg r_hi = regs.zeros;
-			reg r_lo = regs.zeros;
+			reg r0_hi = regs.zeros, r0_lo = regs.zeros;
+			reg r1_hi = regs.zeros, r1_lo = regs.zeros;
+			reg r2_hi = regs.zeros, r2_lo = regs.zeros;
+			reg r3_hi = regs.zeros, r3_lo = regs.zeros;
 
-			for(i = is; i < (ie-SIMD_Length+1); i += SIMD_Length){
-
-				reg x_hi = load(x.hi[i]);
-				reg x_lo = load(x.lo[i]);
-
-				reg y_hi = load(y.data()[i]);
-
-
-				Fmad(r_hi, r_lo, r_hi, r_lo, x_hi, x_lo, y_hi, regs);
+			int ie4 = ie - step4 + 1;
+			for(i = is; i < ie4; i += step4){
+				Fmad(r0_hi, r0_lo, r0_hi, r0_lo, load(xh[i]), load(xl[i]), load(yp[i]), regs);
+				Fmad(r1_hi, r1_lo, r1_hi, r1_lo, load(xh[i + SIMD_Length]), load(xl[i + SIMD_Length]),
+				     load(yp[i + SIMD_Length]), regs);
+				Fmad(r2_hi, r2_lo, r2_hi, r2_lo, load(xh[i + 2 * SIMD_Length]), load(xl[i + 2 * SIMD_Length]),
+				     load(yp[i + 2 * SIMD_Length]), regs);
+				Fmad(r3_hi, r3_lo, r3_hi, r3_lo, load(xh[i + 3 * SIMD_Length]), load(xl[i + 3 * SIMD_Length]),
+				     load(yp[i + 3 * SIMD_Length]), regs);
 			}
 
-			dot[thN] = reduction(r_hi, r_lo);
+			for(; i < (ie - SIMD_Length + 1); i += SIMD_Length){
+				Fmad(r0_hi, r0_lo, r0_hi, r0_lo, load(xh[i]), load(xl[i]), load(yp[i]), regs);
+			}
 
-			for(;i<ie;i++){
-				Fmad(dot[thN].x[0], dot[thN].x[1], dot[thN].x[0], dot[thN].x[1], x.hi[i], x.lo[i], y.data()[i]);
+			Add(r0_hi, r0_lo, r0_hi, r0_lo, r1_hi, r1_lo, regs);
+			Add(r2_hi, r2_lo, r2_hi, r2_lo, r3_hi, r3_lo, regs);
+			Add(r0_hi, r0_lo, r0_hi, r0_lo, r2_hi, r2_lo, regs);
+			dot[thN] = reduction(r0_hi, r0_lo);
+
+			for(; i < ie; i++){
+				Fmad(dot[thN].x[0], dot[thN].x[1], dot[thN].x[0], dot[thN].x[1], xh[i], xl[i], yp[i]);
 			}
 		}
 
@@ -141,6 +182,9 @@ namespace dd_avx{
 			assert(1);
 		}
 		registers regs;
+		const double* xp = x.data();
+		const double* yp = y.data();
+		const int step4 = 4 * SIMD_Length;
 
 		dd_real dot[omp_get_max_threads()];
 
@@ -150,24 +194,31 @@ namespace dd_avx{
 			int i=0, is=0, ie=0;
 			get_isie(y.size(), is, ie);
 
-			reg r_hi = regs.zeros;
-			reg r_lo = regs.zeros;
+			reg r0_hi = regs.zeros, r0_lo = regs.zeros;
+			reg r1_hi = regs.zeros, r1_lo = regs.zeros;
+			reg r2_hi = regs.zeros, r2_lo = regs.zeros;
+			reg r3_hi = regs.zeros, r3_lo = regs.zeros;
+			reg zero = regs.zeros;
 
-			for(i = is; i < (ie-SIMD_Length+1); i += SIMD_Length){
-
-				reg x_hi = load(x.data()[i]);
-				reg x_lo = regs.zeros;
-
-				reg y_hi = load(y.data()[i]);
-
-
-				Fmad(r_hi, r_lo, r_hi, r_lo, x_hi, x_lo, y_hi, regs);
+			int ie4 = ie - step4 + 1;
+			for(i = is; i < ie4; i += step4){
+				Fmad(r0_hi, r0_lo, r0_hi, r0_lo, load(xp[i]), zero, load(yp[i]), regs);
+				Fmad(r1_hi, r1_lo, r1_hi, r1_lo, load(xp[i + SIMD_Length]), zero, load(yp[i + SIMD_Length]), regs);
+				Fmad(r2_hi, r2_lo, r2_hi, r2_lo, load(xp[i + 2 * SIMD_Length]), zero, load(yp[i + 2 * SIMD_Length]), regs);
+				Fmad(r3_hi, r3_lo, r3_hi, r3_lo, load(xp[i + 3 * SIMD_Length]), zero, load(yp[i + 3 * SIMD_Length]), regs);
 			}
 
-			dot[thN] = reduction(r_hi, r_lo);
+			for(; i < (ie - SIMD_Length + 1); i += SIMD_Length){
+				Fmad(r0_hi, r0_lo, r0_hi, r0_lo, load(xp[i]), zero, load(yp[i]), regs);
+			}
 
-			for(;i<ie;i++){
-				Fmad(dot[thN].x[0], dot[thN].x[1], dot[thN].x[0], dot[thN].x[1], x.data()[i], 0.0, y.data()[i]);
+			Add(r0_hi, r0_lo, r0_hi, r0_lo, r1_hi, r1_lo, regs);
+			Add(r2_hi, r2_lo, r2_hi, r2_lo, r3_hi, r3_lo, regs);
+			Add(r0_hi, r0_lo, r0_hi, r0_lo, r2_hi, r2_lo, regs);
+			dot[thN] = reduction(r0_hi, r0_lo);
+
+			for(; i < ie; i++){
+				Fmad(dot[thN].x[0], dot[thN].x[1], dot[thN].x[0], dot[thN].x[1], xp[i], 0.0, yp[i]);
 			}
 		}
 
